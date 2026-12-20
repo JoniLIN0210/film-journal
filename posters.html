@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{me} 的海报馆</title>
 <meta name="description" content="看过的每一部影视，它们在世界各地的海报。">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="preconnect" href="https://image.tmdb.org">
+<link rel="stylesheet" href="assets/style.css?v=8a2ea1a7">
 <style>
   /* 海报馆 — a dark, full-screen viewing room. One film at a time, the poster as large as the screen allows. */
   html, body.px { height: 100%; overflow: hidden; background: #050506; }
@@ -204,8 +205,8 @@
   <div class="px-grid" id="grid"></div>
 </section>
 
-<script>/* always load the freshest data after an update */ document.write('<script src="data/movies.js?v=' + Date.now() + '"><\/script><script src="data/posters.js?v=' + Date.now() + '"><\/script>');</script>
-<script src="assets/common.js"></script>
+<script src="data/movies.js?v=36b5479d"></script><script src="data/posters.js?v=41d240f1"></script>
+<script src="assets/common.js?v=2b7d61af"></script>
 <script>
 const IMG = 'https://image.tmdb.org/t/p/';
 const P = window.POSTERS || {}, NOTES = window.POSTER_NOTES || {};
@@ -226,19 +227,35 @@ const room = $('#room'), frame = $('#frame'), idx = $('#index');
 const posters = (m) => P[m.id].p;   // [file_path, lang, aspect, vote]
 
 /* ---------- the viewing room ---------- */
-function preload(m, v) { if (!m) return; const p = posters(m)[v]; if (p) { const i = new Image(); i.src = IMG + 'w780' + p[0]; } }
+const bigUrl = (p) => IMG + 'w780' + p[0];   // the poster on screen, at full quality on every screen size
+// after the poster on screen has loaded: thumbnails, then the neighbours one at a time, so nothing competes with it
+function afterMain(my, m) {
+  if (my !== seq) return;
+  document.querySelectorAll('#strip img[data-src]').forEach((im) => { im.src = im.dataset.src; im.removeAttribute('data-src'); });
+  const next = [[m, vi + 1], [list[fi + 1], 0], [m, vi - 1], [list[fi - 1], 0]]
+    .map(([f, v]) => f && posters(f)[v]).filter(Boolean);
+  const step = () => { if (my !== seq || !next.length) return; const i = new Image(); i.onload = i.onerror = step; i.src = bigUrl(next.shift()); };
+  step();
+}
 function show(dir = 0) {
   if (!list.length) return;
   const m = list[fi], ps = posters(m), p = ps[vi];
   // poster (two layers crossfade); skipped when only the side panel changes
-  if (p[0] !== shownPath) {
+  const fresh = p[0] !== shownPath, my = fresh ? ++seq : seq;
+  if (fresh) {
     shownPath = p[0];
-    const my = ++seq, imgs = [...frame.querySelectorAll('img')], next = imgs[layer ^ 1];
+    const imgs = [...frame.querySelectorAll('img')], next = imgs[layer ^ 1];
     frame.style.setProperty('--ar', p[2] || .667);
     next.classList.remove('on');
-    const url = IMG + (innerWidth < 860 ? 'w500' : 'w780') + p[0];
+    const url = bigUrl(p);
+    next.fetchPriority = 'high';
+    // background glow from the same poster, once that poster is here
+    const bgs = [...document.querySelectorAll('.px-bg img')], bgImg = bgs[layer ^ 1];
+    const glowFrom = (src) => { const glow = () => { if (my === seq) bgs.forEach((im) => im.classList.toggle('on', im === bgImg)); }; bgImg.onload = glow; if (bgImg.src === src && bgImg.complete && bgImg.naturalWidth) glow(); else bgImg.src = src; };
     const reveal = () => {
       if (my !== seq) return;   // a newer step already started
+      glowFrom(url);   // the glow reuses the same file: no extra download
+      setTimeout(() => afterMain(my, m));   // after the filmstrip below has been drawn
       $('.loading', frame).hidden = true;
       void next.offsetWidth;   // commit the hidden state first so the fade-in always runs
       imgs.forEach((im) => im.classList.toggle('on', im === next));
@@ -248,11 +265,6 @@ function show(dir = 0) {
     else next.src = url;
     next.alt = `《${m.t}》${langOf(p[1])}海报`;
     layer ^= 1;
-    // background glow from the same poster
-    const bgs = [...document.querySelectorAll('.px-bg img')], b = bgs[layer];
-    const bgUrl = IMG + 'w342' + p[0], glow = () => { if (my === seq) bgs.forEach((im) => im.classList.toggle('on', im === b)); };
-    b.onload = glow;
-    if (b.src === bgUrl && b.complete && b.naturalWidth) glow(); else b.src = bgUrl;
   }
   // info
   const pinned = NOTE_AT[p[0]], loose = !pinned && FILM_NOTE[m.id];
@@ -274,11 +286,10 @@ function show(dir = 0) {
     ${noteBlock}
     <div class="px-films">${fi > 0 ? `<button data-jump="-1">↑ ${esc(list[fi - 1].t)}</button>` : ''}${fi < list.length - 1 ? `<button data-jump="1">↓ ${esc(list[fi + 1].t)}</button>` : ''}</div>`;
   // filmstrip
-  $('#strip').innerHTML = ps.map((q, i) => `<button data-v="${i}" class="${NOTE_AT[q[0]] ? 'noted' : ''}" aria-current="${i === vi}" aria-label="第 ${i + 1} 张"><img loading="lazy" src="${IMG}w154${q[0]}" alt=""></button>`).join('');
+  $('#strip').innerHTML = ps.map((q, i) => `<button data-v="${i}" class="${NOTE_AT[q[0]] ? 'noted' : ''}" aria-current="${i === vi}" aria-label="第 ${i + 1} 张"><img alt="" ${fresh ? 'data-src' : 'src'}="${IMG}w154${q[0]}"></button>`).join('');
   const strip = $('#strip'), cur2 = $('#strip [aria-current=true]');   // centre the current thumbnail without scrolling the page
   if (cur2) strip.scrollTo({ left: cur2.offsetLeft - strip.clientWidth / 2 + cur2.clientWidth / 2, behavior: 'smooth' });
-  // neighbours, so the next step is instant
-  preload(m, vi + 1); preload(m, vi - 1); preload(list[fi + 1], 0); preload(list[fi - 1], 0);
+  if (!fresh) afterMain(my, m);   // same poster as before: it is already here
   history.replaceState(null, '', `#${m.id}/${vi + 1}`);
   document.title = `《${m.t}》· ${ME} 的海报馆`;
 }

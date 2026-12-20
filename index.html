@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{me} 的观影志</title>
 <meta name="description" content="一个人的豆瓣观影档案：看过的每一部电影、每一条短评。">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=8a2ea1a7">
+<link rel="preconnect" href="https://image.tmdb.org">
+<meta name="posters-data" content="data/posters.js?v=41d240f1">
 </head>
 <body>
 <header class="block hero t-blue">
@@ -124,7 +126,7 @@
 
 <footer class="t-black"><div class="wrap mono"><span>Curated by <a id="me-link" target="_blank" rel="noopener" data-me></a> — The Film Journal</span><span>数据来自豆瓣“看过”列表 · 海报版权归各片方所有</span></div></footer>
 
-<script>/* always load the freshest data after an update */ document.write('<script src="data/movies.js?v=' + Date.now() + '"><\/script>');</script>
+<script src="data/movies.js?v=36b5479d"></script>
 <script>/* opened without its data — almost always because the page was double-clicked inside the zip */
 if (!window.MOVIES) document.body.innerHTML = '<div style="max-width:560px;margin:12vh auto;padding:36px 34px;background:#1633e6;color:#fff;font:16px/1.85 -apple-system,\'PingFang SC\',\'Microsoft YaHei\',sans-serif">'
   + '<div style="font:12px monospace;letter-spacing:.14em;color:#dfff4f">FILM JOURNAL · 观影志</div>'
@@ -133,7 +135,7 @@ if (!window.MOVIES) document.body.innerHTML = '<div style="max-width:560px;margi
   + '<p style="margin:0 0 12px"><b>Windows：</b>回到压缩包，点窗口上方的「全部解压缩」（或右键压缩包 →「全部解压缩」），再打开解压出来的文件夹里的 <b>index.html</b>。</p>'
   + '<p style="margin:0"><b>Mac：</b>双击压缩包会自动解压，打开解压出的文件夹里的 <b>index.html</b>。</p></div>';
 </script>
-<script src="assets/common.js"></script>
+<script src="assets/common.js?v=2b7d61af"></script>
 <script>
 const dated = M.filter((m) => m.date).sort(byDateDesc);
 const years = tally(M, (m) => m.date.slice(0, 4)).sort((a, b) => a[0].localeCompare(b[0]));
@@ -153,6 +155,8 @@ document.querySelectorAll('[data-ry]').forEach((el) => { el.textContent = RY; })
 let reelSet = five.filter((m) => m.date && m.p).sort(byDateDesc).slice(0, 18);
 if (reelSet.length < 8) reelSet = dated.filter((m) => m.p).slice(0, 18);
 if (reelSet.length >= 5) $('#reel').innerHTML = [...reelSet, ...reelSet].map((m) => posterHTML(m)).join(''); else $('.reel').hidden = true;
+/* the reel is on the first screen: fetch its posters before anything further down */
+document.querySelectorAll('#reel img').forEach((im, i) => { if (i < reelSet.length) { im.loading = 'eager'; im.fetchPriority = i < 8 ? 'high' : 'auto'; } });
 const tick = dated.slice(0, 24); while (tick.length && tick.length < 16) tick.push(...tick.slice(0, 16 - tick.length));
 $('#ticker').innerHTML = [0, 1].map(() => tick.map((m) => `<span>${esc(m.t)}</span>`).join('')).join('');
 

@@ -205,6 +205,10 @@ if __name__ == '__main__':
         poster_room.run()
     except Exception as e:
         print('! 海报馆没有更新：', e)
+    try:   # version tags on data/asset files, so browsers cache them until they change
+        from stamp import stamp; stamp()
+    except Exception as e:
+        print('! 版本号没有更新：', e)
     print(f'完成：共 {len(rows)} 部（剧集 {sum(r["tv"] for r in rows)} 部），新增 {new} 部，本次补全详情 {done} 部，新下载海报 {posters} 张。'
           + (f' 还有 {left} 部暂用列表页信息，下次运行会继续补。' if left else ''))
     if '--publish' in sys.argv:

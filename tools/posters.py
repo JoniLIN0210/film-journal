@@ -213,6 +213,9 @@ def run(refresh=False, log=print):
     pin_noted(cache, load_notes())
     json.dump(cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     out = build(lib, cache)
+    try:
+        from stamp import stamp; stamp(log)
+    except Exception as e: log('! 版本号没有更新：', e)
     missing = [lib['films'][fid]['title'] for fid in lib['films'] if not (cache.get(fid) or {}).get('p')]
     log(f'海报馆：{len(out)} 部共 {sum(len(v["p"]) for v in out.values())} 张海报；{len(missing)} 部没找到' + (f'：{"、".join(missing[:12])}{"…" if len(missing) > 12 else ""}' if missing else ''))
     return out

@@ -563,12 +563,15 @@ const PH_IMG = 'https://image.tmdb.org/t/p/';
 function loadPosterData() {
   if (window.POSTERS) return Promise.resolve(window.POSTERS);
   return new Promise((res) => {
-    const s = document.createElement('script'); s.src = 'data/posters.js?v=' + Date.now();
+    const meta = document.querySelector('meta[name=posters-data]');   // carries the version tag, so the browser can cache it
+    const s = document.createElement('script'); s.src = meta ? meta.content : 'data/posters.js';
     s.onload = () => res(window.POSTERS || {}); s.onerror = () => res({}); document.head.appendChild(s);
   });
 }
 async function initPosterRoom(el, { year = '' } = {}) {
   if (!el) return;
+  // wait until the section is getting close, so the first screen's images are not kept waiting
+  await new Promise((res) => { const io0 = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io0.disconnect(); res(); } }, { rootMargin: '900px 0px' }); io0.observe(el); });
   const P = await loadPosterData();
   const N = window.POSTER_NOTES || {};
   const pool = M.filter((m) => P[m.id] && P[m.id].p.length && (!year || m.date.startsWith(year)));

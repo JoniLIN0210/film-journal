@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{me} 的年度观影报告</title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=8a2ea1a7">
+<link rel="preconnect" href="https://image.tmdb.org">
+<meta name="posters-data" content="data/posters.js?v=41d240f1">
 </head>
 <body>
 <header class="block hero t-blue">
@@ -107,7 +109,7 @@
 </main>
 <footer class="t-black"><div class="wrap mono"><span>Curated by <span data-me></span> — 2026 年度特刊</span><span>数据来自我的豆瓣“看过”列表 · 海报版权归各片方所有</span></div></footer>
 
-<script>/* always load the freshest data after an update */ document.write('<script src="data/movies.js?v=' + Date.now() + '"><\/script>');</script>
+<script src="data/movies.js?v=36b5479d"></script>
 <script>/* opened without its data — almost always because the page was double-clicked inside the zip */
 if (!window.MOVIES) document.body.innerHTML = '<div style="max-width:560px;margin:12vh auto;padding:36px 34px;background:#1633e6;color:#fff;font:16px/1.85 -apple-system,\'PingFang SC\',\'Microsoft YaHei\',sans-serif">'
   + '<div style="font:12px monospace;letter-spacing:.14em;color:#dfff4f">FILM JOURNAL · 观影志</div>'
@@ -116,7 +118,7 @@ if (!window.MOVIES) document.body.innerHTML = '<div style="max-width:560px;margi
   + '<p style="margin:0 0 12px"><b>Windows：</b>回到压缩包，点窗口上方的「全部解压缩」（或右键压缩包 →「全部解压缩」），再打开解压出来的文件夹里的 <b>index.html</b>。</p>'
   + '<p style="margin:0"><b>Mac：</b>双击压缩包会自动解压，打开解压出的文件夹里的 <b>index.html</b>。</p></div>';
 </script>
-<script src="assets/common.js"></script>
+<script src="assets/common.js?v=2b7d61af"></script>
 <script>
 const allYears = tally(M, (m) => m.date.slice(0, 4)).map((x) => x[0]).sort();
 const YEAR = +(new URLSearchParams(location.search).get('y')) || +allYears[allYears.length - 1];
@@ -141,6 +143,8 @@ $('#asof').textContent = `数据截至 ${last.date.replace(/-/g, '.')}`;
 $('#cover-p').innerHTML = `${md(first.date)}到${md(last.date)}，<b>${Y.length}</b> 部影视，<b>${hours}</b> 个小时。一份只属于 ${esc(ME)} 的年度观影报告。`;
 const reelSet = (fives.length >= 10 ? fives : Y).filter((m) => m.p).slice(-18).reverse();
 if (reelSet.length >= 5) $('#reel').innerHTML = [...reelSet, ...reelSet].map((m) => posterHTML(m)).join(''); else document.querySelector('.reel').hidden = true;
+/* the reel is on the first screen: fetch its posters before anything further down */
+document.querySelectorAll('#reel img').forEach((im, i) => { if (i < reelSet.length) { im.loading = 'eager'; im.fetchPriority = i < 8 ? 'high' : 'auto'; } });
 
 /* 01 */
 const days = new Set(Y.map((m) => m.date)).size, diff = Y.length - P.length;
