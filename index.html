@@ -13,7 +13,8 @@
     <div class="bar">
       <a class="brand" href="index.html"><span class="me" data-me></span>的观影志<i>Film Journal</i></a>
       <nav class="mono">
-        <a href="#numbers">数字</a><a href="#taste">口味</a><a href="#diary">日历</a><a href="#notes">短评</a><a href="#archive">片库</a><a href="posters.html">海报馆</a>
+        <a href="#numbers">数字</a><a href="#taste">口味</a><a href="#diary">日历</a><a href="#notes">短评</a><a href="#archive">片库</a>
+        <a class="pill room" href="posters.html"><span class="frame" aria-hidden="true"></span>海报馆</a>
         <button class="pill" data-share>分享 ↗</button>
         <a class="pill solid" href="2026.html"><span data-ry></span> 年度报告</a>
       </nav>
@@ -56,6 +57,8 @@
       <div id="rewatch"></div>
     </div>
   </section>
+
+  <section class="ph" id="room" aria-label="海报馆"></section>
 
   <section class="t-white" id="taste">
     <div class="wrap">
@@ -295,6 +298,8 @@ initShare(() => ({
   wall: () => { const w = dated.slice(0, 144); return [w, `看过的 ${M.length} 部`, `${years[0][0]} — ${years[years.length - 1][0]}${w.length < M.length ? `　·　这里是最近的 ${w.length} 部` : ''}`]; },
 });
 initReveal();
+initPosterRoom($('#room'));
+initRewind();
 </script>
 </body>
 </html>

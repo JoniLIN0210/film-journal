@@ -12,6 +12,7 @@
   .px { --ink: #f4f1ea; --dim: rgba(244, 241, 234, .58); --faint: rgba(244, 241, 234, .16); color: var(--ink); }
   .px :is(.px-room, .px-index, .px-compare) button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; }
   .px a { color: inherit; }
+  .px :is(.px-index, .px-compare) button.rewind { background: #0b0b0c; color: #fff; border-radius: 50%; }
 
   .px-bg { position: fixed; inset: -8%; z-index: 0; }
   .px-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.25) brightness(.55); transform: scale(1.1); opacity: 0; transition: opacity 1.2s ease; }
@@ -134,7 +135,8 @@
     html, body.px { overflow: auto; }
     .px-room { position: relative; inset: auto; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; padding: 0 18px; }
     .px-top { flex-wrap: wrap; }
-    .px-tools > * { padding: 7px 11px !important; }
+    .px-tools { flex-wrap: wrap; }
+    .px-tools > * { padding: 7px 11px !important; white-space: nowrap; }
     .px-stage { order: 2; height: 66vh; }
     .px-frame { height: 100%; max-width: 100%; }
     .px-arrow { display: none; }
@@ -262,7 +264,7 @@ function show(dir = 0) {
     : loose ? `<div class="px-note-wrap"><div class="lbl"><span>关于这部片的海报</span><button data-act="note">${noteOpen ? '收起' : '展开'}</button></div>${noteOpen ? noteHTML(loose, false) : ''}</div>` : '';
   const meta = [m.y, (m.d || []).slice(0, 2).join(' / '), (m.c || [])[0]].filter(Boolean).map(esc).join('　·　');
   $('#info').innerHTML = `
-    <div class="px-kicker"><b>No. ${String(ALL.indexOf(m) + 1).padStart(3, '0')}</b>　/　${ALL.length}　·　${esc(m.date.replace(/-/g, '.'))} 看过</div>
+    <div class="px-kicker"><b>No. ${String(ALL.indexOf(m) + 1).padStart(3, '0')}</b>　/　${state.year ? `${state.year} 年第 ${fi + 1} 部，共 ${list.length} 部` : ALL.length}　·　${esc(m.date.replace(/-/g, '.'))} 看过</div>
     <h1 class="px-title">${esc(m.t)}</h1>
     ${m.o && m.o !== m.t ? `<div class="px-orig">${esc(m.o)}</div>` : ''}
     <div class="px-meta">${meta}${m.r ? `<span class="stars">${'★'.repeat(m.r)}</span>` : ''}</div>
@@ -409,10 +411,19 @@ $('#stage').addEventListener('touchend', (e) => {
 if (!ALL.length) {
   $('#info').innerHTML = '<h1 class="px-title">海报馆还是空的</h1><p class="px-meta">运行一次 tools/update.py 就会从 TMDB 收集海报。</p>';
 } else {
-  const [hid, hv] = location.hash.slice(1).split('/');
-  const at = ALL.findIndex((m) => m.id === hid);
-  if (at >= 0) { fi = at; vi = Math.max(0, Math.min(posters(ALL[at]).length - 1, (+hv || 1) - 1)); }
-  show();
+  const h = decodeURIComponent(location.hash.slice(1));
+  const yr = (h.match(/^year=(\d{4})$/) || [])[1];
+  if (yr && years.includes(yr)) {          // #year=2026: the room shows only that year's films (from the annual report)
+    state.year = yr; applyFilters(); fi = 0; vi = 0; show();
+  } else if (h === 'tour') {               // #tour: start in the guided tour of famous posters
+    show(); document.querySelector('[data-act=tour]').click();
+  } else {
+    const [hid, hv] = h.split('/');
+    const at = ALL.findIndex((m) => m.id === hid);
+    if (at >= 0) { fi = at; vi = Math.max(0, Math.min(posters(ALL[at]).length - 1, (+hv || 1) - 1)); }
+    show();
+  }
+  initRewind(idx); initRewind(cmp); initRewind();   // the room itself scrolls on phones
 }
 </script>
 </body>

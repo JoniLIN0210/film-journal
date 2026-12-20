@@ -518,3 +518,113 @@ function initShare(buildSpec, filename, more = {}) {
     if (act === 'native' && files.length) { try { await navigator.share({ files: files.map((f) => f.file), title: `${ME} 的观影志` }); } catch { /* cancelled */ } }
   });
 }
+
+/* ---------- rewind: back-to-top as a film reel ----------
+   The reel turns as the page scrolls (film running forward); press it and the page scrolls back up,
+   so the reel spins backwards like a rewind. The lime ring is how much of the page has gone by.
+   scroller: an overlay element that scrolls on its own (posters.html index); omit for the page itself. */
+function initRewind(scroller) {
+  const sc = scroller || document.scrollingElement || document.documentElement;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'rewind'; b.setAttribute('aria-label', '回到顶部'); b.title = '倒带，回到顶部';
+  b.innerHTML = `<span class="lbl">Rewind</span><svg viewBox="0 0 64 64" aria-hidden="true">
+    <circle class="trk" cx="32" cy="32" r="29.5"/><circle class="prog" cx="32" cy="32" r="29.5" pathLength="100"/>
+    <defs><mask id="rw-holes${scroller ? '-o' : ''}"><rect width="64" height="64" fill="#fff"/>
+      ${[0, 72, 144, 216, 288].map((a) => `<circle cx="${32 + 10.6 * Math.sin(a * Math.PI / 180)}" cy="${32 - 10.6 * Math.cos(a * Math.PI / 180)}" r="5" fill="#000"/>`).join('')}
+      <circle cx="32" cy="32" r="2.4" fill="#000"/></mask></defs>
+    <g class="reel"><circle cx="32" cy="32" r="20" mask="url(#rw-holes${scroller ? '-o' : ''})"/><circle class="rim" cx="32" cy="32" r="17.2"/></g>
+  </svg>`;
+  (scroller || document.body).appendChild(b);
+  const reel = b.querySelector('.reel'), prog = b.querySelector('.prog');
+  let raf = 0;
+  const paint = () => {
+    raf = 0;
+    const y = sc.scrollTop, max = Math.max(1, sc.scrollHeight - sc.clientHeight);
+    b.classList.toggle('on', y > Math.min(window.innerHeight * 0.9, max * 0.5));
+    prog.style.strokeDashoffset = String(100 - Math.min(100, (y / max) * 100));
+    if (!still) reel.style.transform = `rotate(${(y * 0.32) % 360}deg)`;
+  };
+  (scroller || window).addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+  window.addEventListener('resize', paint);
+  b.addEventListener('click', () => {
+    b.classList.add('rwd'); setTimeout(() => b.classList.remove('rwd'), 900);
+    sc.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+  });
+  paint();
+  return b;
+}
+
+/* ---------- poster room teaser (index + annual report) ----------
+   Loads data/posters.js on demand and deals a hand of posters onto the table:
+   on the home page, every version of one film; in the annual report, one poster from each of the year's films.
+   "换一手" gathers the cards back into a pile and deals another hand. */
+const PH_IMG = 'https://image.tmdb.org/t/p/';
+function loadPosterData() {
+  if (window.POSTERS) return Promise.resolve(window.POSTERS);
+  return new Promise((res) => {
+    const s = document.createElement('script'); s.src = 'data/posters.js?v=' + Date.now();
+    s.onload = () => res(window.POSTERS || {}); s.onerror = () => res({}); document.head.appendChild(s);
+  });
+}
+async function initPosterRoom(el, { year = '' } = {}) {
+  if (!el) return;
+  const P = await loadPosterData();
+  const N = window.POSTER_NOTES || {};
+  const pool = M.filter((m) => P[m.id] && P[m.id].p.length && (!year || m.date.startsWith(year)));
+  if (!pool.length) { el.closest('section').hidden = true; return; }
+  const total = pool.reduce((n, m) => n + P[m.id].p.length, 0);
+  const noted = pool.filter((m) => N[m.id]).length;
+  const most = pool.slice().sort((a, b) => P[b.id].p.length - P[a.id].p.length)[0];
+  const href = year ? `posters.html#year=${year}` : 'posters.html';
+  const day = Math.floor((Date.now() + 8 * 3600e3) / 864e5);
+
+  // hands to deal: home = one film, its versions; annual = five films, one poster each
+  const films = pool.filter((m) => P[m.id].p.length >= 4);
+  const fav = films.filter((m) => N[m.id] || m.r === 5);
+  const order = (fav.length >= 3 ? fav : films.length ? films : pool).slice().sort((a, b) => a.id.localeCompare(b.id));
+  const yearHands = (() => { const f = pool.filter((m) => m.r === 5).concat(pool.filter((m) => m.r !== 5)); const h = []; for (let i = 0; i < f.length; i += 5) if (f.length - i >= 3) h.push(f.slice(i, i + 5)); return h.length ? h : [pool.slice(0, 5)]; })();
+  let hand = year ? day % yearHands.length : day % order.length;
+  const cardsFor = () => year
+    ? yearHands[hand].map((m) => ({ m, q: P[m.id].p[0], v: 1 }))
+    : P[order[hand].id].p.slice(0, 5).map((q, i) => ({ m: order[hand], q, v: i + 1 }));
+  const caption = (cs) => year
+    ? `${cs.map((c) => film(c.m)).slice(0, 3).join('')}${cs.length > 3 ? ` 等 ${cs.length} 部` : ''}`
+    : `${film(cs[0].m)}　${P[cs[0].m.id].p.length} 款海报`;
+
+  el.innerHTML = `<div class="ph-bg" aria-hidden="true"><img alt=""></div>
+  <div class="wrap ph-grid">
+    <div class="ph-text">
+      <div class="idx mono">${year ? '09 — Poster Room' : 'Poster Room — 海报馆'}</div>
+      <h2 class="ph-h${year ? ' yr' : ''}">${year ? '今年的海报' : '海报馆'}<i>${year ? 'from the poster room' : 'Poster Room'}</i></h2>
+      <p class="ph-p">${year
+        ? `今年看过的 <b>${pool.length}</b> 部，在海报馆里一共收了 <b>${total.toLocaleString('en-US')}</b> 张海报。最多的是${film(most)}，有 <b>${P[most.id].p.length}</b> 款。`
+        : `看过的每一部影视，它们在世界各地的海报。同一部电影，在不同国家常常是完全不同的样子。`}</p>
+      ${year ? '' : `<div class="ph-figs mono"><span><em>${pool.length}</em>部影视</span><span><em>${total.toLocaleString('en-US')}</em>张海报</span>${noted ? `<span><em>${noted}</em>篇海报赏析</span>` : ''}</div>`}
+      <div class="ph-cta"><a class="ph-go" href="${href}">${year ? `去海报馆看 ${year}` : '进入海报馆'} <span>→</span></a>${noted && !year ? '<a class="ph-sub" href="posters.html#tour">名作导览</a>' : ''}</div>
+    </div>
+    <div class="ph-table">
+      <div class="ph-hand" aria-label="海报"></div>
+      <div class="ph-foot mono"><a class="ph-cap" href="${href}"></a><button type="button" class="ph-deal">换一手 ↻</button></div>
+    </div>
+  </div>`;
+  const handEl = el.querySelector('.ph-hand'), bg = el.querySelector('.ph-bg img'), cap = el.querySelector('.ph-cap');
+  const deal = (first) => {
+    const cs = cardsFor(), n = cs.length;
+    const lay = () => {
+      handEl.innerHTML = cs.map((c, i) => {
+        const k = i - (n - 1) / 2;
+        return `<a class="ph-card" href="posters.html#${c.m.id}/${c.v}" style="--k:${k};--i:${i};--n:${n}" title="${esc(c.m.t)}"><img src="${PH_IMG}w342${c.q[0]}" alt="${esc(c.m.t)}" loading="lazy"></a>`;
+      }).join('');
+      cap.textContent = caption(cs); cap.href = year ? href : `posters.html#${cs[0].m.id}/1`;
+      bg.classList.remove('on'); bg.onload = () => bg.classList.add('on'); bg.src = PH_IMG + 'w342' + cs[Math.floor(n / 2)].q[0];
+      requestAnimationFrame(() => requestAnimationFrame(() => handEl.classList.add('dealt')));
+    };
+    if (first) { lay(); return; }
+    handEl.classList.remove('dealt');           // gather the cards into a pile…
+    setTimeout(lay, 420);                       // …then deal the next hand
+  };
+  const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); deal(true); } }, { rootMargin: '200px' });
+  io.observe(el);
+  el.querySelector('.ph-deal').addEventListener('click', () => { hand = (hand + 1) % (year ? yearHands.length : order.length); deal(false); });
+}

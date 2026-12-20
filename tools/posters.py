@@ -9,6 +9,7 @@ Needs a TMDB API key in tools/.tmdb_key (not committed).
 Cache:  data/tmdb.json      (douban id -> TMDB match + chosen posters)
 Notes:  tools/curation.json        (hand-written, fact-checked notes on famous posters, keyed by douban id)
 Fixes:  tools/tmdb_overrides.json  (douban id -> "movie/123" / "tv/456" for a wrong match, or "" to hide a film)
+Extras: tools/poster_extras.json   (douban id -> [TMDB poster paths] the de-duplication dropped by mistake)
 Output: data/posters.js     (window.POSTERS, read by posters.html; images are loaded from TMDB's CDN)
 """
 import io, json, os, re, subprocess, sys, time, urllib.parse
@@ -155,6 +156,23 @@ def pin_noted(cache, notes):
         c['p'] = [have[x] for x in paths] + [q for q in c['p'] if q[0] not in paths]
 
 
+def add_extras(cache):
+    """Put back posters listed in tools/poster_extras.json (a distinct design the colour fingerprint took for a duplicate)."""
+    f = os.path.join(ROOT, 'tools', 'poster_extras.json')
+    extras = {k: v for k, v in (json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}).items() if not k.startswith('_')}
+    for fid, paths in extras.items():
+        c = cache.get(fid)
+        if not c or not c.get('tm'): continue
+        have = {q[0] for q in c['p']}
+        missing = [x for x in paths if x not in have]
+        if not missing: continue
+        kind, tid = c['tm'].split('/')
+        info = {q['file_path']: q for q in ((api(f'/{kind}/{tid}/images') or {}).get('posters') or [])}
+        for x in missing:
+            q = info.get(x)
+            if q: c['p'].append([x, q.get('iso_639_1') or '', round(q['width'] / q['height'], 3), round(q.get('vote_average') or 0, 1)])
+
+
 def build(lib, cache):
     notes = load_notes()
     out = {}
@@ -191,6 +209,7 @@ def run(refresh=False, log=print):
             cache[fid] = entry; done += 1
             if done % 25 == 0:
                 log(f'  {done}/{len(todo)}'); json.dump(cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    add_extras(cache)
     pin_noted(cache, load_notes())
     json.dump(cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     out = build(lib, cache)
