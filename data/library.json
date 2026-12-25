@@ -13281,6 +13281,47 @@
     ],
     "pic": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p480383375.jpg"
    }
+  },
+  "38643086": {
+   "id": "38643086",
+   "title": "一切如你所见",
+   "date": "2026-12-24",
+   "rating": 5,
+   "comment": "好神奇的一种形式，感觉打破了纪录片、电影、综艺的边界。了解完导演的背景更觉得神奇了，太牛了！种草了他的纪录片《彩排》！",
+   "poster_url": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2936729175.jpg",
+   "detail": {
+    "title": "一切如你所见",
+    "original_title": "You Can See Everything",
+    "year": "2026",
+    "is_tv": false,
+    "episodes": 0,
+    "durations": [
+     "174分钟"
+    ],
+    "genres": [
+     "纪录片",
+     "犯罪"
+    ],
+    "countries": [
+     "美国"
+    ],
+    "languages": [
+     "英语"
+    ],
+    "directors": [
+     "内森·菲尔德",
+     "兰斯·奥本海姆"
+    ],
+    "actors": [
+     "伊丽莎白·霍姆斯",
+     "内森·菲尔德",
+     "比利·埃文斯",
+     "阿曼达·塞弗里德",
+     "克里斯托弗·阿波特",
+     "兰斯·奥本海姆"
+    ],
+    "pic": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2936729175.jpg"
+   }
   }
  }
 }
